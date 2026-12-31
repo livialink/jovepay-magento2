@@ -144,6 +144,17 @@ class IpnManagement implements IpnManagementInterface
                 ]);
             }
 
+            if (filter_var($ipnData['isTestnet'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                && (string)$this->helper->getGeneralConfig('is_testnet', $order->getStoreId()) !== '1'
+            ) {
+                $this->logInfo('Testnet payment refused: the store is in mainnet mode.', $order);
+                throw new WebapiException(
+                    __('Testnet payment refused.'),
+                    0,
+                    WebapiException::HTTP_BAD_REQUEST
+                );
+            }
+
             $priceCurrency = isset($ipnData['priceCurrency']) ? strtoupper((string)$ipnData['priceCurrency']) : '';
             if ($priceCurrency !== strtoupper((string)$order->getBaseCurrencyCode())) {
                 $this->logInfo('Currency code does not match.', $order);
@@ -155,7 +166,9 @@ class IpnManagement implements IpnManagementInterface
             }
 
             $priceAmount = isset($ipnData['priceAmount']) ? (float)$ipnData['priceAmount'] : 0.0;
-            if ($priceAmount + 0.0001 < (float)$order->getBaseGrandTotal()) {
+            // The pay page rounds to two decimals, so allow half a cent, up to 1% of the total.
+            $total = (float)$order->getBaseGrandTotal();
+            if ($priceAmount + min(0.0051, $total * 0.01) < $total) {
                 $this->logInfo('Amount paid is less than order total.', $order);
                 throw new WebapiException(
                     __('Amount paid is less than order total.'),

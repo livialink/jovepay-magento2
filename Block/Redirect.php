@@ -98,7 +98,6 @@ class Redirect extends Template
             'is_testnet' => (string) $this->jovePayHelper->getGeneralConfig('is_testnet'),
             'is_dark' => (string) $this->jovePayHelper->getGeneralConfig('is_dark'),
             'store_id' => (int) $this->_storeManager->getStore()->getId(),
-            'currency_code' => (string) $this->_storeManager->getStore()->getCurrentCurrencyCode(),
         ];
     }
 
@@ -115,7 +114,7 @@ class Redirect extends Template
     }
 
     /**
-     * Shipping amount after discounts.
+     * Shipping amount after discounts, in the store's base currency.
      *
      * @return float
      * @throws NoSuchEntityException
@@ -124,8 +123,8 @@ class Redirect extends Template
     {
         $quote = $this->getQuote();
         $shippingAddress = $quote->getShippingAddress();
-        $shippingAmount = (float) $shippingAddress->getShippingAmount();
-        $shippingDiscount = (float) $shippingAddress->getShippingDiscountAmount();
+        $shippingAmount = (float) $shippingAddress->getBaseShippingAmount();
+        $shippingDiscount = (float) $shippingAddress->getBaseShippingDiscountAmount();
 
         if ($shippingDiscount) {
             $shippingAmount -= $shippingDiscount;
@@ -186,7 +185,8 @@ class Redirect extends Template
         $orderData = [
             'dataSource' => 'magento',
             'ipnCallbackUrl' => $this->getIpnUrl(),
-            'priceCurrency' => $paymentData['currency_code'],
+            // Base currency, like the amounts below and the check in IpnManagement.
+            'priceCurrency' => (string) $quote->getBaseCurrencyCode(),
             'successUrl' => $this->getSuccessUrl(),
             'cancelUrl' => $this->getFailUrl(),
             'orderId' => $this->getLastOrderId(),
@@ -196,12 +196,35 @@ class Redirect extends Template
                 (string) $quote->getCustomerFirstname() . ' ' . (string) $quote->getCustomerLastname()
             ),
             'customerEmail' => (string) $quote->getCustomerEmail(),
-            'priceAmount' => (float) $quote->getBaseGrandTotal(),
+            // Two decimals, as on the pay page, so that the API can rebuild the signed text.
+            'priceAmount' => number_format((float) $quote->getBaseGrandTotal(), 2, '.', ''),
             'shipping' => $this->getShippingAmount(),
-            'tax' => (float) $shippingAddress->getTaxAmount(),
-            'subtotal' => (float) $quote->getSubtotal(),
+            'tax' => (float) $shippingAddress->getBaseTaxAmount(),
+            'subtotal' => (float) $quote->getBaseSubtotal(),
         ];
+        $orderData['sig'] = $this->signOrderData($orderData);
 
         return rawurlencode(base64_encode((string) json_encode($orderData)));
+    }
+
+    /**
+     * Signs the checkout parameters, so that a change made in the customer's
+     * browser can be detected: HMAC-SHA256, keyed with the IPN secret, of
+     * dataSource|apiKey|isTestnet|orderId|priceCurrency|priceAmount exactly as sent.
+     * isTestnet is written as "true" or "false".
+     *
+     * @param array $params
+     * @return string
+     */
+    private function signOrderData(array $params): string
+    {
+        return hash_hmac('sha256', implode('|', [
+            $params['dataSource'],
+            trim((string) $params['apiKey']),
+            $params['isTestnet'] ? 'true' : 'false',
+            $params['orderId'],
+            $params['priceCurrency'],
+            $params['priceAmount'],
+        ]), trim((string) $this->jovePayHelper->getGeneralConfig('ipn_secret')));
     }
 }

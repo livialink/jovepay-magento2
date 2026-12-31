@@ -46,7 +46,8 @@ class Jovepay extends AbstractMethod
      */
     public function isAvailable(?CartInterface $quote = null)
     {
-        if (!$this->getConfigData('merchant_id')) {
+        // Payments can be neither signed nor verified without the IPN secret.
+        if (!$this->getConfigData('merchant_id') || !$this->getConfigData('ipn_secret')) {
             return false;
         }
 

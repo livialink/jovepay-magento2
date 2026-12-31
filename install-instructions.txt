@@ -36,7 +36,7 @@ Step 4. Save Config and flush cache if needed
 Package only the module root (folder containing composer.json):
 
   cd path/to/Jovepay/Checkout
-  zip -r jovepaycheckout-1.0.0.zip . -x "*.DS_Store" -x "__MACOSX*"
+  zip -r jovepaycheckout-1.0.1.zip . -x "*.DS_Store" -x "__MACOSX*"
 
 Do not include the Magento app/ root or unrelated project files.
 Max package size: 30 MB.

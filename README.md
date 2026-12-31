@@ -30,10 +30,10 @@ You can install the JOVEpay plugin from the Magento Marketplace with Composer.
 2. Download the plugin using this command:
 
 ```bash
-composer require jovepay/magento2:1.0.0
+composer require jovepay/magento2:1.0.1
 ```
 
-`1.0.0` is the current plugin version. Check for the latest version before running the command.
+`1.0.1` is the current plugin version. Check for the latest version before running the command.
 
 3. You may be asked for a username and password while installing.
 4. Get the public key and private key from **Access Keys** under **My Profile** on the [Adobe Commerce Marketplace](https://commercemarketplace.adobe.com/).
@@ -156,6 +156,13 @@ Congratulations! The customer has successfully paid for the product with JOVEpay
 - Optional debug logging to `var/log/jovepay.log`
 
 ## Release Notes
+
+  ### Version 1.0.1
+
+  - Testnet payments are refused when the shop is in live mode
+  - The payment method is hidden until the IPN secret is set. Check it before updating
+  - Checkout parameters are now signed with your IPN secret, so changes made in the customer's browser can be detected
+  - Orders whose total has fractions of a cent are no longer refused because of rounding
 
   ### Version 1.0.0 (Initial Release)
 
